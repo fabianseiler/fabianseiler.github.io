@@ -10,9 +10,15 @@ author_profile: true
 {% endif %}
 
 {% comment %}
-Publications are shown newest-first, grouped by year.
-Global and category numbers increase from oldest to newest.
-BibTeX uses each publication's embedded `bibtex` front matter field.
+Publications are displayed newest first, grouped by year.
+Global numbers and type-specific numbers count from oldest (1) to newest (N).
+Category aliases:
+  manuscripts, journal, journals -> J
+  conferences, conference       -> C
+  thesis, theses                -> T
+  books, book                   -> B
+  preprints, preprint           -> P
+  other / missing               -> O
 {% endcomment %}
 
 {% assign sorted_pubs = site.publications | sort: 'date' | reverse %}
@@ -50,6 +56,7 @@ BibTeX uses each publication's embedded `bibtex` front matter field.
 </div>
 
 {% assign active_year = '' %}
+
 {% for pub in sorted_pubs %}
   {% assign year = pub.date | date: '%Y' %}
   {% if year != active_year %}
@@ -93,32 +100,23 @@ BibTeX uses each publication's embedded `bibtex` front matter field.
   {% endif %}
 
   {% assign global_number = sorted_pubs.size | minus: forloop.index0 %}
-  {% assign paper_href = pub.pdfurl | default: pub.paperurl %}
+
+  {% comment %}Keep publisher landing pages and direct PDFs separate.{% endcomment %}
+  {% assign title_href = pub.publisherurl | default: '' | strip %}
+  {% assign paper_href = pub.pdfurl | default: '' | strip %}
 
   <article class="pub-entry pub-entry--{{ type_name }}">
     <span class="pub-global-number" aria-label="Publication number {{ global_number }}">{{ global_number }}.</span>
     <div class="pub-marker">
       <span class="pub-id pub-id--{{ type_name }}" title="{{ type_name | capitalize }} publication">{{ prefix }}{{ number }}</span>
     </div>
-
     <div class="pub-main">
-      {% assign title_url = pub.url | relative_url %}
-
-      {% if pub.doi %}
-        {% assign doi_value = pub.doi | strip %}
-        {% if doi_value contains 'doi.org/' %}
-          {% assign title_url = doi_value %}
-        {% else %}
-          {% assign title_url = doi_value | prepend: 'https://doi.org/' %}
-        {% endif %}
-      {% elsif pub.paperurl %}
-        {% assign title_url = pub.paperurl %}
-      {% endif %}
-
       <h3 class="pub-title">
-        <a href="{{ title_url }}" target="_blank" rel="noopener noreferrer">
-          {{ pub.title | escape }}
-        </a>
+        {% if title_href != '' %}
+          <a href="{{ title_href | escape }}" target="_blank" rel="noopener noreferrer">{{ pub.title | escape }}</a>
+        {% else %}
+          <span>{{ pub.title | escape }}</span>
+        {% endif %}
       </h3>
 
       {% if pub.authors %}
@@ -135,210 +133,334 @@ BibTeX uses each publication's embedded `bibtex` front matter field.
       {% endif %}
 
       <div class="pub-actions" aria-label="Actions for {{ pub.title | escape }}">
-        {% if paper_href %}
+        {% if paper_href != '' %}
           {% if paper_href contains '://' %}
             <a class="pub-action pub-action--paper" href="{{ paper_href | escape }}" target="_blank" rel="noopener noreferrer">Paper</a>
           {% else %}
             <a class="pub-action pub-action--paper" href="{{ paper_href | relative_url }}" target="_blank" rel="noopener noreferrer">Paper</a>
           {% endif %}
         {% else %}
-          <span class="pub-action pub-action--disabled" aria-disabled="true" title="No paper URL available">Paper</span>
+          <span class="pub-action pub-action--disabled" title="No PDF URL has been added for this paper" aria-disabled="true">Paper</span>
         {% endif %}
 
         <a class="pub-action" href="{{ pub.url | relative_url }}">Details</a>
 
-        <details class="pub-bibtex">
-          <summary class="pub-action pub-action--bibtex">BibTeX <span class="pub-chevron" aria-hidden="true"></span></summary>
-          <div class="pub-bibtex-panel">
-            <div class="pub-bibtex-heading">
-              <strong>BibTeX citation</strong>
-              {% if pub.bibtex %}
-                <button type="button" class="pub-copy-bibtex">Copy</button>
-              {% endif %}
+        {% assign bibtex_text = pub.bibtex | default: '' | strip %}
+        {% if bibtex_text != '' %}
+          <details class="pub-bibtex">
+            <summary class="pub-action pub-action--bibtex">
+              BibTeX <span class="pub-chevron" aria-hidden="true"></span>
+            </summary>
+            <div class="pub-bibtex-panel">
+              <div class="pub-bibtex-heading">
+                <strong>BibTeX</strong>
+                <button type="button" class="pub-copy-bibtex">Copy BibTeX</button>
+              </div>
+              <pre class="pub-bibtex-code"><code>{{ bibtex_text | escape }}</code></pre>
+              <span class="pub-copy-status" role="status" aria-live="polite"></span>
             </div>
-            {% if pub.bibtex %}
-              <pre class="pub-bibtex-code"><code>{{ pub.bibtex | strip | escape }}</code></pre>
-            {% else %}
-              <p class="pub-bibtex-missing">BibTeX is not available for this publication yet. Add a <code>bibtex: |</code> field to its Markdown front matter.</p>
-            {% endif %}
-            <span class="pub-copy-status" role="status" aria-live="polite"></span>
-          </div>
-        </details>
+          </details>
+        {% else %}
+          <span class="pub-action pub-action--disabled pub-bibtex-unavailable" aria-disabled="true">BibTeX</span>
+        {% endif %}
       </div>
     </div>
   </article>
 {% endfor %}
+
 {% unless active_year == '' %}</div>{% endunless %}
 {% if sorted_pubs.size == 0 %}<p>No publications are listed yet.</p>{% endif %}
 
 <style>
-/* Colors match the Background page: teal, blue, purple, amber, and rose. */
-.pub-legend { display:flex; flex-wrap:wrap; align-items:center; gap:.6rem 1rem; margin:1.2rem 0 1.7rem; font-size:.82em; }
-.pub-legend-item { display:inline-flex; align-items:center; gap:.4rem; }
-.pub-year { margin:2rem 0 1rem; padding-bottom:.4rem; border-bottom:1px solid rgba(128,128,128,.28); }
-.pub-year-entries { display:grid; gap:.85rem; }
+/* Publication layout: colors match the Research Expertise cards on Background. */
+.pub-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .6rem 1.05rem;
+  align-items: center;
+  margin: 1.2rem 0 1.8rem;
+  font-size: .82em;
+}
+.pub-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+}
+.pub-year {
+  margin: 2rem 0 1rem;
+  padding: 0 0 .45rem;
+  border-bottom: 1px solid rgba(128,128,128,.28);
+}
+.pub-year-entries {
+  display: grid;
+  gap: .85rem;
+}
 .pub-entry {
-  --pub-accent:#64748b;
-  --pub-tint:rgba(100,116,139,.08);
-  display:grid;
-  grid-template-columns:1.7rem 3.15rem minmax(0,1fr);
-  gap:.65rem;
-  align-items:start;
-  padding:1rem 1.1rem;
-  border:1px solid rgba(128,128,128,.2);
-  border-left:4px solid var(--pub-accent);
-  border-radius:10px;
-  background:linear-gradient(105deg,var(--pub-tint),rgba(128,128,128,.025) 70%);
-  box-shadow:0 2px 7px rgba(0,0,0,.035);
-  font-size:.94em;
+  --pub-accent: #64748b;
+  --pub-tint: rgba(100,116,139,.08);
+  display: grid;
+  grid-template-columns: 1.7rem 3.15rem minmax(0, 1fr);
+  gap: .65rem;
+  align-items: start;
+  padding: 1rem 1.1rem;
+  border: 1px solid rgba(128,128,128,.2);
+  border-left: 4px solid var(--pub-accent);
+  border-radius: 10px;
+  background: linear-gradient(105deg, var(--pub-tint), rgba(128,128,128,.025) 70%);
+  box-shadow: 0 2px 7px rgba(0,0,0,.035);
+  font-size: .94em;
+  transition: box-shadow .18s ease, transform .18s ease;
 }
-.pub-entry--journal { --pub-accent:#0f766e; --pub-tint:rgba(15,118,110,.09); }
-.pub-entry--conference { --pub-accent:#2563eb; --pub-tint:rgba(37,99,235,.085); }
-.pub-entry--thesis { --pub-accent:#7c3aed; --pub-tint:rgba(124,58,237,.085); }
-.pub-entry--book { --pub-accent:#b45309; --pub-tint:rgba(180,83,9,.085); }
-.pub-entry--preprint { --pub-accent:#be185d; --pub-tint:rgba(190,24,93,.085); }
-.pub-entry--other { --pub-accent:#64748b; --pub-tint:rgba(100,116,139,.08); }
-.pub-global-number { opacity:.72; font-weight:600; font-variant-numeric:tabular-nums; text-align:right; padding-top:.22rem; }
-.pub-marker { padding-top:.08rem; }
-.pub-id { display:inline-block; min-width:2.7rem; padding:.14rem .38rem; border-radius:5px; border:1px solid currentColor; font-size:.82em; font-weight:700; line-height:1.65; text-align:center; white-space:nowrap; }
-.pub-id--journal { color:#0f766e; background:#e7f6f2; }
-.pub-id--conference { color:#2563eb; background:#eff6ff; }
-.pub-id--thesis { color:#7c3aed; background:#f5f0ff; }
-.pub-id--book { color:#b45309; background:#fff5e5; }
-.pub-id--preprint { color:#be185d; background:#fce7f3; }
-.pub-id--other { color:#475569; background:#f1f5f9; }
-.pub-main { min-width:0; overflow-wrap:anywhere; }
-.pub-title { font-size:1.04em; line-height:1.45; margin:0 0 .35rem; }
-.pub-citation p, .pub-authors p { margin:0 0 .4rem; line-height:1.6; }
-.pub-venue { margin:.25rem 0; opacity:.85; }
-.pub-actions { display:flex; flex-wrap:wrap; align-items:flex-start; gap:.5rem; margin-top:.85rem; }
+.pub-entry:hover {
+  box-shadow: 0 5px 15px rgba(0,0,0,.075);
+  transform: translateY(-1px);
+}
+.pub-entry--journal { --pub-accent: #0f766e; --pub-tint: rgba(15,118,110,.09); }
+.pub-entry--conference { --pub-accent: #2563eb; --pub-tint: rgba(37,99,235,.085); }
+.pub-entry--thesis { --pub-accent: #7c3aed; --pub-tint: rgba(124,58,237,.085); }
+.pub-entry--book { --pub-accent: #b45309; --pub-tint: rgba(180,83,9,.085); }
+.pub-entry--preprint { --pub-accent: #be185d; --pub-tint: rgba(190,24,93,.085); }
+.pub-entry--other { --pub-accent: #64748b; --pub-tint: rgba(100,116,139,.08); }
+.pub-global-number {
+  opacity: .72;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  padding-top: .22rem;
+}
+.pub-marker { padding-top: .08rem; }
+.pub-id {
+  display: inline-block;
+  min-width: 2.7rem;
+  padding: .14rem .38rem;
+  border-radius: 5px;
+  border: 1px solid currentColor;
+  font-size: .82em;
+  font-weight: 700;
+  line-height: 1.65;
+  text-align: center;
+  white-space: nowrap;
+}
+.pub-id--journal { color: #0f766e; background: #e7f6f2; }
+.pub-id--conference { color: #2563eb; background: #eff6ff; }
+.pub-id--thesis { color: #7c3aed; background: #f5f0ff; }
+.pub-id--book { color: #b45309; background: #fff5e5; }
+.pub-id--preprint { color: #be185d; background: #fce7f3; }
+.pub-id--other { color: #475569; background: #f1f5f9; }
+.pub-main { min-width: 0; overflow-wrap: break-word; }
+.pub-citation p, .pub-authors p { margin: 0 0 .4rem; line-height: 1.6; }
+.pub-title { font-size: 1.04em; line-height: 1.45; margin: 0 0 .35rem; }
+.pub-venue { margin: .25rem 0; opacity: .85; }
+/* Three consistent actions below each title/citation. */
+/* Keep all three buttons aligned. Native details spans the row so the
+   expanded citation stays inside the card and never covers other papers. */
+.pub-actions {
+  --pub-action-gap: .5rem;
+  --pub-action-width: min(5.8rem, calc((100% - 1.5rem) / 3));
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, var(--pub-action-width))) minmax(0, 1fr);
+  gap: 0 var(--pub-action-gap);
+  align-items: start;
+  margin-top: .85rem;
+  min-width: 0;
+}
 .pub-action {
-  appearance:none;
-  box-sizing:border-box;
-  display:inline-flex;
-  align-items:center;
-  justify-content:center;
-  gap:.4rem;
-  min-width:5.5rem;
-  padding:.38rem .78rem;
-  border:1px solid var(--pub-accent);
-  border-radius:6px;
-  background:transparent;
-  color:var(--pub-accent);
-  font:inherit;
-  font-size:.82em;
-  font-weight:600;
-  line-height:1.4;
-  text-decoration:none !important;
-  cursor:pointer;
-  white-space:nowrap;
+  appearance: none;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .3rem;
+  min-width: 0;
+  width: 100%;
+  padding: .38rem .55rem;
+  border: 1px solid var(--pub-accent);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--pub-accent);
+  font: inherit;
+  font-size: .82em;
+  font-weight: 600;
+  line-height: 1.4;
+  text-decoration: none !important;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .15s ease, box-shadow .15s ease;
 }
-.pub-action--paper { color:#fff !important; background:var(--pub-accent); }
+.pub-actions > :first-child { grid-column: 1; grid-row: 1; z-index: 1; }
+.pub-actions > :nth-child(2) { grid-column: 2; grid-row: 1; z-index: 1; }
+.pub-action--paper {
+  color: white !important;
+  background: var(--pub-accent);
+}
 .pub-action:hover:not(.pub-action--disabled),
-.pub-action:focus-visible:not(.pub-action--disabled) { background:var(--pub-tint); color:var(--pub-accent) !important; text-decoration:none; }
-.pub-action--disabled { opacity:.42; cursor:not-allowed; border-style:dashed; }
-.pub-bibtex { position:relative; }
-.pub-bibtex > summary { list-style:none; user-select:none; }
-.pub-bibtex > summary::-webkit-details-marker { display:none; }
-.pub-bibtex > summary::marker { content:""; }
-.pub-chevron { width:.42rem; height:.42rem; border-right:1.5px solid currentColor; border-bottom:1.5px solid currentColor; transform:rotate(45deg); transition:transform .15s ease; margin-top:-.18rem; }
-.pub-bibtex[open] .pub-chevron { transform:rotate(225deg); margin-top:.14rem; }
-.pub-bibtex[open] > summary { background:var(--pub-tint); }
+.pub-action:focus-visible:not(.pub-action--disabled) {
+  background: var(--pub-tint);
+  box-shadow: 0 0 0 2px var(--pub-tint);
+  color: var(--pub-accent) !important;
+  text-decoration: none;
+}
+.pub-action--disabled {
+  opacity: .42;
+  cursor: not-allowed;
+  border-style: dashed;
+}
+.pub-bibtex-unavailable { grid-column: 3; grid-row: 1; }
+.pub-bibtex {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  min-width: 0;
+  margin: 0;
+}
+.pub-bibtex > summary {
+  list-style: none;
+  user-select: none;
+  width: var(--pub-action-width);
+  margin: 0 0 0 calc(2 * (var(--pub-action-width) + var(--pub-action-gap)));
+}
+.pub-bibtex > summary::-webkit-details-marker { display: none; }
+.pub-bibtex > summary::marker { content: ""; }
+.pub-chevron {
+  width: .38rem;
+  height: .38rem;
+  flex-shrink: 0;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  margin-top: -.15rem;
+}
+.pub-bibtex[open] > summary { background: var(--pub-tint); }
+.pub-bibtex[open] .pub-chevron { transform: rotate(225deg); margin-top: .15rem; }
 .pub-bibtex-panel {
-  position:absolute;
-  z-index:30;
-  top:calc(100% + .4rem);
-  right:0;
-  width:min(34rem, calc(100vw - 2.5rem));
-  box-sizing:border-box;
-  padding:.9rem;
-  background:#fff;
-  color:#1f2937;
-  border:1px solid rgba(128,128,128,.3);
-  border-top:3px solid var(--pub-accent);
-  border-radius:8px;
-  box-shadow:0 12px 30px rgba(0,0,0,.17);
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: .8rem;
+  padding: .8rem;
+  background: rgba(128,128,128,.07);
+  border: 1px solid rgba(128,128,128,.22);
+  border-radius: 7px;
 }
-.pub-bibtex-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.6rem; font-size:.9em; }
-.pub-copy-bibtex { border:1px solid var(--pub-accent); background:var(--pub-tint); color:var(--pub-accent); border-radius:5px; padding:.3rem .7rem; font:inherit; font-size:.9em; font-weight:600; cursor:pointer; }
-.pub-copy-bibtex:hover, .pub-copy-bibtex:focus-visible { background:#f3f4f6; }
-.pub-bibtex-code { margin:.7rem 0 .3rem; padding:.75rem; border-radius:5px; max-height:20rem; overflow:auto; white-space:pre; font-size:.78em; line-height:1.5; background:#f3f4f6; color:#111827; }
-.pub-bibtex-code code { background:transparent; padding:0; color:inherit; font-size:inherit; }
-.pub-bibtex-missing { margin:.8rem 0 .2rem; font-size:.85em; }
-.pub-copy-status { display:block; font-size:.78em; min-height:1.1em; color:#166534; }
-@media (max-width:700px) {
-  /* Mobile: expand in document flow rather than overlaying neighboring cards. */
-  .pub-bibtex[open] { flex-basis:100%; }
-  .pub-bibtex[open] > summary { width:max-content; }
-  .pub-bibtex-panel { position:static; width:100%; margin-top:.5rem; box-shadow:none; }
+.pub-bibtex-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+  font-size: .9em;
 }
-@media (max-width:540px) {
-  .pub-entry { grid-template-columns:1.4rem 2.6rem minmax(0,1fr); gap:.42rem; padding:.85rem .7rem; }
-  .pub-id { min-width:2.3rem; padding:.12rem .25rem; }
-  .pub-legend { gap:.5rem .8rem; }
-  .pub-action { min-width:0; padding:.35rem .55rem; }
+.pub-copy-bibtex {
+  border: 1px solid var(--pub-accent);
+  border-radius: 5px;
+  color: var(--pub-accent);
+  background: transparent;
+  padding: .25rem .6rem;
+  font: inherit;
+  font-size: .9em;
+  cursor: pointer;
+}
+.pub-copy-bibtex:hover, .pub-copy-bibtex:focus-visible {
+  background: var(--pub-tint);
+}
+.pub-bibtex-code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 22rem;
+  overflow-y: auto;
+  margin: .65rem 0 0;
+  font-size: .79em;
+  line-height: 1.45;
+}
+.pub-bibtex-code code {
+  white-space: inherit;
+  overflow-wrap: inherit;
+  font: inherit;
+  color: inherit;
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+.pub-copy-status {
+  display: block;
+  font-size: .78em;
+  margin-top: .35rem;
+  color: var(--pub-accent);
+}
+.pub-copy-status:empty { display: none; }
+@media (max-width: 540px) {
+  .pub-entry {
+    grid-template-columns: 1.4rem 2.6rem minmax(0, 1fr);
+    gap: .42rem;
+    padding: .85rem .7rem;
+  }
+  .pub-id { min-width: 2.3rem; padding: .12rem .25rem; }
+  .pub-legend { gap: .5rem .8rem; }
+  .pub-action { padding: .35rem .2rem; gap: .2rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pub-entry { transition: none; }
+  .pub-entry:hover { transform: none; }
 }
 </style>
 
 <script>
-// Native <details> handles the dropdown; JavaScript is needed only for Copy.
+// Native details/summary opens and closes without JavaScript.
+// This script only copies the citation already present in the page.
 (function () {
   'use strict';
 
-  document.addEventListener('click', function (event) {
-    // Close other open BibTeX menus when opening a new one.
-    var summary = event.target.closest('.pub-bibtex > summary');
-    if (summary) {
-      var current = summary.parentElement;
-      document.querySelectorAll('.pub-bibtex[open]').forEach(function (details) {
-        if (details !== current) details.open = false;
-      });
-      return;
-    }
+  function selectCitation(code) {
+    var selection = window.getSelection();
+    if (!selection) return;
+    var range = document.createRange();
+    range.selectNodeContents(code);
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
 
+  function legacyCopy(text) {
+    var field = document.createElement('textarea');
+    field.value = text;
+    field.style.position = 'fixed';
+    field.style.left = '-9999px';
+    document.body.appendChild(field);
+    field.select();
+    try {
+      return document.execCommand('copy');
+    } catch (error) {
+      return false;
+    } finally {
+      field.remove();
+    }
+  }
+
+  document.addEventListener('click', function (event) {
     var button = event.target.closest('.pub-copy-bibtex');
     if (!button) return;
-
-    var details = button.closest('.pub-bibtex');
-    var code = details && details.querySelector('.pub-bibtex-code code');
-    var status = details && details.querySelector('.pub-copy-status');
+    var panel = button.closest('.pub-bibtex-panel');
+    var code = panel && panel.querySelector('.pub-bibtex-code code');
+    var status = panel && panel.querySelector('.pub-copy-status');
     if (!code) return;
-    var bibtex = code.textContent.trim();
+    var citation = code.textContent;
 
-    function report(message) {
-      if (status) status.textContent = message;
-    }
-
-    function selectCode() {
-      var range = document.createRange();
-      range.selectNodeContents(code);
-      var selection = window.getSelection();
-      selection.removeAllRanges();
-      selection.addRange(range);
-    }
-
-    async function copyText() {
-      try {
-        if (navigator.clipboard && window.isSecureContext) {
-          await navigator.clipboard.writeText(bibtex);
-        } else {
-          var field = document.createElement('textarea');
-          field.value = bibtex;
-          field.style.position = 'fixed';
-          field.style.left = '-9999px';
-          document.body.appendChild(field);
-          field.select();
-          var copied = document.execCommand('copy');
-          field.remove();
-          if (!copied) throw new Error('Copy command failed');
-        }
-        report('Copied to clipboard!');
-      } catch (err) {
-        selectCode();
-        report('Text selected. Press Ctrl+C to copy.');
+    function report(success) {
+      if (success) {
+        button.focus();
+        if (status) status.textContent = 'Copied to clipboard!';
+      } else {
+        selectCitation(code);
+        if (status) status.textContent = 'Text selected. Press Ctrl+C (or Cmd+C) to copy.';
       }
     }
-    copyText();
+
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(citation).then(function () {
+        report(true);
+      }, function () {
+        report(legacyCopy(citation));
+      });
+    } else {
+      report(legacyCopy(citation));
+    }
   });
 })();
 </script>
